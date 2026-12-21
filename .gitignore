@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.xcarchive
+*.moved-aside
+*.hmap
+
+# Local signing overrides
+ios-ble-probe/Local.xcconfig
+
+# Logs & crash reports
+*.log
+*.ips

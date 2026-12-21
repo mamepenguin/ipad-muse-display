@@ -1,0 +1,6 @@
+// Default build settings for public checkouts.
+// Copy Local.xcconfig.example to Local.xcconfig to override locally.
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.example.museipad
+
+#include? "Local.xcconfig"
