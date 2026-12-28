@@ -53,6 +53,7 @@ final class BleProbeViewController: UIViewController {
     private let endCallButton = PressScaleButton(type: .system)
     private let pairPillButton = PressScaleButton(type: .system)
     private let mediaStopButton = PressScaleButton(type: .system)
+    private let mediaStage = MediaStageView()
 
     private var clockCenterOffsetX: NSLayoutConstraint?
     private var clockCenterOffsetY: NSLayoutConstraint?
@@ -271,6 +272,7 @@ final class BleProbeViewController: UIViewController {
         setupPairPill()
         setupMediaStopButton()
         setupLightbox()
+        setupMediaStage()
 
         NSLayoutConstraint.activate([
             statusStack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 40),
@@ -528,6 +530,13 @@ final class BleProbeViewController: UIViewController {
         mediaStopButton.isHidden = true
         mediaStopButton.addTarget(self, action: #selector(tapStopMedia), for: .touchUpInside)
         view.addSubview(mediaStopButton)
+    }
+
+    private func setupMediaStage() {
+        mediaStage.frame = view.bounds
+        mediaStage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        mediaStage.onStop = { [weak self] in self?.tapStopMedia() }
+        view.addSubview(mediaStage)
     }
 
     private func updateMediaStopButton() {
@@ -1075,8 +1084,10 @@ extension BleProbeViewController: MuseRuntimeDelegate {
     }
 
     func runtime(_ runtime: MuseRuntime, didUpdateMedia snapshot: MediaSnapshot) {
-        mediaStoppable = snapshot.isStoppable
+        mediaStoppable = snapshot.isStoppable && snapshot.source?.isVideo != true
         updateMediaStopButton()
+        mediaStage.update(backend: runtime.media.backend, snapshot: snapshot)
+        avatarView.isCovered = snapshot.showsVideo
     }
 
     func runtime(_ runtime: MuseRuntime, didUpdateAvatar assets: AvatarAssets) {

@@ -34,6 +34,10 @@
 		AA0002040000000000000001 /* MuseIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002040000000000000001 /* MuseIcons.swift */; };
 		AA0002050000000000000001 /* ChatSubscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002050000000000000001 /* ChatSubscriber.swift */; };
 		AA0002060000000000000001 /* MediaPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002070000000000000001 /* MediaPlayback.swift */; };
+		AA0002070000000000000001 /* MediaSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002080000000000000001 /* MediaSources.swift */; };
+		AA0002080000000000000001 /* MediaBackends.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002090000000000000001 /* MediaBackends.swift */; };
+		AA0002090000000000000001 /* YouTubeBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002100000000000000001 /* YouTubeBackend.swift */; };
+		AA0002100000000000000001 /* MediaStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002110000000000000001 /* MediaStageView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -71,6 +75,10 @@
 		BB0002050000000000000001 /* ChatSubscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSubscriber.swift; sourceTree = "<group>"; };
 		BB0002060000000000000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		BB0002070000000000000001 /* MediaPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayback.swift; sourceTree = "<group>"; };
+		BB0002080000000000000001 /* MediaSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaSources.swift; sourceTree = "<group>"; };
+		BB0002090000000000000001 /* MediaBackends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaBackends.swift; sourceTree = "<group>"; };
+		BB0002100000000000000001 /* YouTubeBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeBackend.swift; sourceTree = "<group>"; };
+		BB0002110000000000000001 /* MediaStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaStageView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +124,10 @@
 				BB0002050000000000000001 /* ChatSubscriber.swift */,
 				BB0000040000000000000001 /* Info.plist */,
 				BB0002070000000000000001 /* MediaPlayback.swift */,
+				BB0002080000000000000001 /* MediaSources.swift */,
+				BB0002090000000000000001 /* MediaBackends.swift */,
+				BB0002100000000000000001 /* YouTubeBackend.swift */,
+				BB0002110000000000000001 /* MediaStageView.swift */,
 				BB0000100000000000000001 /* MuseBleProbe-Bridging-Header.h */,
 				BB0001050000000000000001 /* MuseLink.swift */,
 				BB0002040000000000000001 /* MuseIcons.swift */,
@@ -234,6 +246,10 @@
 				AA0000030000000000000001 /* BleProbeViewController.swift in Sources */,
 				AA0002050000000000000001 /* ChatSubscriber.swift in Sources */,
 				AA0002060000000000000001 /* MediaPlayback.swift in Sources */,
+				AA0002070000000000000001 /* MediaSources.swift in Sources */,
+				AA0002080000000000000001 /* MediaBackends.swift in Sources */,
+				AA0002090000000000000001 /* YouTubeBackend.swift in Sources */,
+				AA0002100000000000000001 /* MediaStageView.swift in Sources */,
 				AA0001040000000000000001 /* MuseLink.swift in Sources */,
 				AA0002040000000000000001 /* MuseIcons.swift in Sources */,
 				AA0001080000000000000001 /* MuseRuntime.swift in Sources */,

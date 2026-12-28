@@ -36,6 +36,18 @@ final class AvatarView: UIView {
     private var currentAuraStyle: AvatarAuraStyle = .calm
     private var isNightDimmed = false
 
+    /// Holds the clip still while something covers the avatar: the A7 should not decode two videos at once.
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            if isCovered {
+                queuePlayer?.pause()
+            } else {
+                queuePlayer?.play()
+            }
+        }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         commonInit()
@@ -246,7 +258,7 @@ final class AvatarView: UIView {
             return
         }
         guard clipURL != currentClipURL || queuePlayer == nil else {
-            queuePlayer?.play()
+            if !isCovered { queuePlayer?.play() }
             return
         }
 
@@ -262,7 +274,7 @@ final class AvatarView: UIView {
         playerLayer.player = player
         playerLayer.isHidden = false
         placeholderLabel.isHidden = true
-        player.play()
+        if !isCovered { player.play() }
     }
 
     private func makeVideoOnlyPlayerItem(url: URL) -> AVPlayerItem {
