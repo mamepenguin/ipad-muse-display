@@ -382,7 +382,7 @@ final class MuseRuntime {
     }
 
     private func wireMediaCallbacks() {
-        media.fetchFile = { [weak self] path, load in
+        media.fetchFile = { [weak self] path, maxBytes, load, write in
             guard let self = self else { throw MediaFailure(message: "cancelled") }
             self.lock.lock()
             let session = self.currentSession
@@ -390,7 +390,7 @@ final class MuseRuntime {
             guard let link = session, link.isReadyAndOpen else {
                 throw MediaFailure(message: "download_failed: the link is not ready")
             }
-            return try VmAudioDownload.run(path: path, load: load) { requestPath, range in
+            let requestPart: VmMediaDownload.RangeRequest = { requestPath, range in
                 let reply = try link.requestWithHeaders(
                     method: "GET",
                     path: requestPath,
@@ -400,17 +400,35 @@ final class MuseRuntime {
                     reply.headers.map { ($0.key.lowercased(), $0.value) },
                     uniquingKeysWith: { first, _ in first }
                 )
-                return VmAudioDownload.Reply(status: reply.status, headers: headers, body: reply.body)
+                return VmMediaDownload.Reply(status: reply.status, headers: headers, body: reply.body)
             }
+            try VmMediaDownload.run(path: path, maxBytes: maxBytes, load: load, request: requestPart, write: write)
+        }
+        media.makeYouTube = { [weak self] videoID in
+            let backend = YouTubeBackend(videoID: videoID)
+            backend.onLog = { self?.log($0) }
+            return backend
         }
         var lastLogged = MediaPlaybackState.idle
         media.onChange = { [weak self] snapshot in
             guard let self = self else { return }
             if snapshot.state != lastLogged {
                 lastLogged = snapshot.state
-                self.log("media: \(snapshot.state.rawValue)\(snapshot.error.map { " (\($0))" } ?? "")")
+                let source = snapshot.source.map { " \($0.name)" } ?? ""
+                self.log("media: \(snapshot.state.rawValue)\(source)\(snapshot.error.map { " (\($0))" } ?? "")")
+                self.recoverAudioEngine()
             }
             self.delegate?.runtime(self, didUpdateMedia: snapshot)
+        }
+    }
+
+    /// A web page's sound can take the audio session without a matching "interruption ended", which
+    /// would leave the microphone, and so "Hey Muse", dead.
+    private func recoverAudioEngine() {
+        guard isRunning(), !audio.isEngineRunning else { return }
+        log("AudioEngine was stopped during media playback")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.startAudioIfNeeded()
         }
     }
 
@@ -590,17 +608,24 @@ final class MuseRuntime {
                 - Supports hands-free realtime voice conversations and live captions.
                 - Supports `device.health` to inspect uptime, memory, avatar cache, and wake-word status.
                 - Supports `display.card` to pin or clear a short note on the ambient clock screen.
-                - Supports `media.play`, `media.pause`, `media.stop` and `media.status` to play one audio file saved on this VM through the iPad speaker.
+                - Supports `media.play`, `media.pause`, `media.stop` and `media.status` to play one sound or video on the iPad. Video fills the screen.
 
-                ## Playing audio
+                ## Playing sound and video
 
-                - Save the file on this VM first, then pass its path relative to the VM's file root, such as `workspace/song.mp3`. URLs are not accepted. Formats: mp3, m4a, aac, wav, aif, aiff, up to 20 MB.
-                - `media.play` answers as soon as the request is accepted, before any sound. Call `media.status` a few seconds later to confirm `playing`, or to read `error` when the state is `failed`.
+                Give `media.play` exactly one source. URLs are not accepted.
+
+                - `path`: a file saved on this VM, relative to the VM's file root, such as `workspace/song.mp3`. Audio: mp3, m4a, aac, wav, aif, aiff, up to 20 MB. Video: mp4, m4v, mov, up to 100 MB, H.264 up to 1080p with AAC sound.
+                - `file_id`: the 12-character ID of a video on the `main` drive of the owner's Litloft: an mp4 or mov file, or a `.loft` link to YouTube, which plays as YouTube. Other drives are refused.
+                - `youtube_id`: the 11-character ID of a YouTube video that is not in Litloft.
+
+                How it behaves:
+
+                - `media.play` answers as soon as the request is accepted, before anything plays. Call `media.status` several seconds later to confirm `playing`, or to read `error` when the state is `failed`. A video can stay `loading` for a while.
                 - Nothing plays during a voice call. A `media.play` sent during a call stays `waiting_call` and starts when the call ends, so end the call after accepting a request to play something.
-                - A call pauses the sound (`pause_reason` is `call`) and it resumes after the call, unless `media.pause` or `media.stop` came during the call.
-                - `media.play` with no parameters resumes a paused sound or replays an ended one. With only `volume` it changes the volume and nothing else.
-                - Volume starts at 100. The microphone hears the speaker, so lower it if "Hey Muse" is missed during playback.
-                - The user can also stop the sound with a button on the screen.
+                - A call pauses playback (`pause_reason` is `call`) and it resumes after the call, unless `media.pause` or `media.stop` came during the call.
+                - `media.play` with no parameters resumes a paused item or replays an ended one. With only `volume` it changes the volume and nothing else.
+                - Volume starts at 100. The microphone hears the speaker, so lower it if "Hey Muse" is missed during playback. YouTube allows only 0 (mute) and 100.
+                - The user can stop playback with a button on the screen, and pause a YouTube video with its own controls.
                 """,
                 commands: [
                     "device.health": [
@@ -619,31 +644,39 @@ final class MuseRuntime {
                         "optional": [String: Any](),
                     ],
                     "media.play": [
-                        "description": "Play an audio file saved on this VM on the iPad speaker. With no parameters, resume or replay; with only volume, just set the volume. Returns once accepted, not once audible: check media.status. During a voice call it waits (waiting_call) and starts after the call. Returns state, position_s, duration_s, volume, pause_reason, error.",
+                        "description": "Play a sound or video on the iPad. Give only one of path, file_id and youtube_id. With no parameters, resume or replay; with only volume, just set the volume. Returns once accepted, not once playing: check media.status. During a voice call it waits (waiting_call) and starts after the call. Returns state, source, position_s, duration_s, volume, pause_reason, error.",
                         "required": [String: Any](),
                         "optional": [
                             "path": [
                                 "type": "string",
-                                "description": "File path relative to the VM's file root, e.g. workspace/song.mp3. No URL, leading slash or .. segment. mp3, m4a, aac, wav, aif or aiff, up to 20 MB.",
+                                "description": "Audio or video file on this VM, relative to its file root, e.g. workspace/song.mp3 or workspace/clip.mp4. No URL, leading slash or .. segment. mp3, m4a, aac, wav, aif, aiff up to 20 MB; mp4, m4v, mov up to 100 MB.",
+                            ],
+                            "file_id": [
+                                "type": "string",
+                                "description": "12-character ID of a video on the Litloft main drive: an mp4 or mov file, or a .loft link to YouTube.",
+                            ],
+                            "youtube_id": [
+                                "type": "string",
+                                "description": "11-character YouTube video ID, not a URL.",
                             ],
                             "volume": [
                                 "type": "integer",
-                                "description": "0 to 100, kept until the app restarts. Starts at 100.",
+                                "description": "0 to 100, kept until the app restarts. Starts at 100. YouTube: only 0 (mute) or 100.",
                             ],
                         ],
                     ],
                     "media.pause": [
-                        "description": "Pause the audio. Sent during a voice call, it also cancels the automatic start or resume after the call. Returns the same fields as media.status.",
+                        "description": "Pause playback. Sent during a voice call, it also cancels the automatic start or resume after the call. Returns the same fields as media.status.",
                         "required": [String: Any](),
                         "optional": [String: Any](),
                     ],
                     "media.stop": [
-                        "description": "Stop the audio and discard it. Returns the same fields as media.status.",
+                        "description": "Stop playback and discard the item. Returns the same fields as media.status.",
                         "required": [String: Any](),
                         "optional": [String: Any](),
                     ],
                     "media.status": [
-                        "description": "Report playback: state (idle, loading, waiting_call, playing, paused, ended, failed), position_s, duration_s, volume, pause_reason (user, call, interruption or null) and error.",
+                        "description": "Report playback: state (idle, loading, waiting_call, playing, paused, ended, failed), source (vm, litloft, youtube or null), position_s, duration_s, volume, pause_reason (user, call, interruption or null) and error.",
                         "required": [String: Any](),
                         "optional": [String: Any](),
                     ],
@@ -801,6 +834,7 @@ final class MuseRuntime {
                     "wakeword_enabled": ww.enabled,
                     "wakeword_avg_ms": round(ww.avgMs * 100) / 100,
                     "wakeword_peak": ww.peakScore,
+                    "audio_engine_running": audio.isEngineRunning,
                     "avatar_ready": avatarAssets.hasAnyMedia,
                     "display_card_active": !store.loadDisplayCard().isEmpty,
                     "prewarmed_voice": isPrewarmedReady,

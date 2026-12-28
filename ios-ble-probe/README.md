@@ -12,7 +12,11 @@ iPad mini 2（`iPad4,4` / Apple A7 / RAM 1GB / iOS `12.5.7`）で Muse ガジェ
 - **StandBy / アンビエント型 UI**: 横画面 2 カラム（左: 円形オーラアバター・公式 MP4/静止画同期、右: 細身時計・日付・カードまたは上端フェード付き字幕）、通話中フローティング操作ピル、アンバー／赤系夜間モード、Core Graphics ベクターアイコン、焼き付き軽減シフト。
 - **設定・診断シート**: 2 カラム構成（音声/WW・感度・2×2 診断タイル・SDK トークン・メンテナンス・ログコピー）。
 - **デバイスコマンド**: `device.health` / `display.card` / `media.play` / `media.pause` / `media.stop` / `media.status`。
-- **音声ファイル再生**: Muse VM 上のファイル（例 `workspace/song.mp3`）を Noise リンク経由の `GET /fs/raw/<path>`（Range 分割）で取得し `AVAudioPlayer` で再生。通話中は鳴らさず、通話後に開始・再開する。音量は 0〜100 で、初期値は 100（変更はアプリの再起動まで有効）。
+- **音声・動画の再生**: `media.play` は次のどれか 1 つを受け取る。任意の URL は受け取らない。通話中は再生せず、通話後に開始・再開する。動画は全画面で表示し、右下に停止ボタンを置く。
+  - `path`: Muse VM 上のファイル（例 `workspace/song.mp3`、`workspace/clip.mp4`）。Noise リンク経由の `GET /fs/raw/<path>`（Range 分割）で取得する。音声は 20 MB、動画（mp4 / m4v / mov）は 100 MB まで。
+  - `file_id`: Litloft（`http://mac-mini.local:8000` 固定）の `main` ドライブにある mp4 / mov、または YouTube への `.loft`。`.loft` は動画 ID だけを取り出し、`youtube_id` と同じ方法で再生する。認証情報は持たず、`main` 以外のファイルは再生しない。
+  - `youtube_id`: YouTube の 11 文字の動画 ID。公式の IFrame プレイヤーを `WKWebView` で表示する。
+- **再生の音量**: 0〜100 で、初期値は 100（変更はアプリの再起動まで有効）。YouTube は iOS の制約で 0（ミュート）と 100 だけ。
 
 ※ ライブ映像通話（`video_call.py` 相当の ICE-lite + SRTP + Opus + H.264 受信）は未実装です。
 
@@ -31,7 +35,11 @@ iPad mini 2（`iPad4,4` / Apple A7 / RAM 1GB / iOS `12.5.7`）で Muse ガジェ
 | `X25519.[ch]` / `AesGcm.[ch]` | RFC 7748 X25519・CommonCrypto ベース AES-256-GCM |
 | `VoiceCall.swift` | `/voice/realtime` NDJSON・`ReplyGate`・無音タイマー・ペーシング |
 | `AudioIO.swift` | PCM16LE 録音/再生、`AVAudioEngine` 自動復旧・競合防止 |
-| `MediaPlayback.swift` | VM 上の音声ファイルの path 検査・取得・再生状態（`media.*`） |
+| `MediaPlayback.swift` | `media.*` の実行・再生状態・通話との競合 |
+| `MediaSources.swift` | 引数の検査、VM からの取得、Litloft への問い合わせ |
+| `MediaBackends.swift` | 音声（`AVAudioPlayer`）と動画（`AVPlayer`）の再生 |
+| `YouTubeBackend.swift` | YouTube IFrame プレイヤー（`WKWebView`） |
+| `MediaStageView.swift` | 動画の全画面表示と停止ボタン |
 | `AvatarSync.swift` / `AvatarView.swift` | 公式アバター同期・映像トラックのみ `AVPlayerLooper`・オーラ表現 |
 | `WakeWordBridge.[ch]` / `WakeWordRunner.swift` | `libmuse_wakeword.a` ブリッジ（`aligned_alloc` 互換シム含む） |
 
@@ -79,7 +87,7 @@ uvx pymobiledevice3 apps install --udid <DEVICE_UDID> /tmp/MuseBleProbe.ipa
 
 ## テスト
 
-`MediaPlayback.swift` の path 検査・分割取得・通話との競合は、Mac 上で無音の音声ファイルを使って確認できます（`ffmpeg` が必要です）。
+引数の検査・分割取得・音声と動画の再生・通話との競合は、Mac 上で無音のファイルを使って確認できます（`ffmpeg` が必要です）。YouTube プレイヤーと画面表示は含みません。
 
 ```bash
 scripts/test_media_playback.sh
