@@ -33,6 +33,7 @@
 		AA0002030000000000000001 /* SettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002030000000000000001 /* SettingsViewController.swift */; };
 		AA0002040000000000000001 /* MuseIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002040000000000000001 /* MuseIcons.swift */; };
 		AA0002050000000000000001 /* ChatSubscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002050000000000000001 /* ChatSubscriber.swift */; };
+		AA0002060000000000000001 /* MediaPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0002070000000000000001 /* MediaPlayback.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -69,6 +70,7 @@
 		BB0002040000000000000001 /* MuseIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseIcons.swift; sourceTree = "<group>"; };
 		BB0002050000000000000001 /* ChatSubscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSubscriber.swift; sourceTree = "<group>"; };
 		BB0002060000000000000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		BB0002070000000000000001 /* MediaPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayback.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +115,7 @@
 				BB0000030000000000000001 /* BleProbeViewController.swift */,
 				BB0002050000000000000001 /* ChatSubscriber.swift */,
 				BB0000040000000000000001 /* Info.plist */,
+				BB0002070000000000000001 /* MediaPlayback.swift */,
 				BB0000100000000000000001 /* MuseBleProbe-Bridging-Header.h */,
 				BB0001050000000000000001 /* MuseLink.swift */,
 				BB0002040000000000000001 /* MuseIcons.swift */,
@@ -230,6 +233,7 @@
 				AA0000080000000000000001 /* BlePairing.swift in Sources */,
 				AA0000030000000000000001 /* BleProbeViewController.swift in Sources */,
 				AA0002050000000000000001 /* ChatSubscriber.swift in Sources */,
+				AA0002060000000000000001 /* MediaPlayback.swift in Sources */,
 				AA0001040000000000000001 /* MuseLink.swift in Sources */,
 				AA0002040000000000000001 /* MuseIcons.swift in Sources */,
 				AA0001080000000000000001 /* MuseRuntime.swift in Sources */,

@@ -18,6 +18,7 @@ protocol MuseRuntimeDelegate: AnyObject {
     func runtime(_ runtime: MuseRuntime, didUpdateMicLevel rms: Int)
     func runtime(_ runtime: MuseRuntime, didUpdateSilenceCountdown seconds: Int?)
     func runtime(_ runtime: MuseRuntime, didUpdateDisplayCard text: String)
+    func runtime(_ runtime: MuseRuntime, didUpdateMedia snapshot: MediaSnapshot)
     func runtime(_ runtime: MuseRuntime, didUpdateAvatar assets: AvatarAssets)
     func runtime(_ runtime: MuseRuntime, didUpdateChatMessage text: String, isDone: Bool)
     func runtime(_ runtime: MuseRuntime, didReceiveChatImage data: Data, caption: String)
@@ -31,6 +32,7 @@ final class MuseRuntime {
     let store: GadgetStateStore
     let identity: GadgetIdentity
     let audio = MuseAudioEngine()
+    let media = MediaPlaybackController()
     private(set) var wakeWord: WakeWordRunner
 
     private let startedAt = Date()
@@ -81,6 +83,7 @@ final class MuseRuntime {
                 self.wakeWord.feed24kFrame(frame)
             }
         }
+        wireMediaCallbacks()
         installSystemObservers()
     }
 
@@ -298,6 +301,7 @@ final class MuseRuntime {
         currentCall = call
         lock.unlock()
 
+        media.callWillStart()
         startAudioIfNeeded()
         wakeWord.setEnabled(false)
         audio.beginCall(usePreRoll: usePreRoll)
@@ -328,6 +332,7 @@ final class MuseRuntime {
             self.audio.playChime(startHz: 600, endHz: 360, duration: 0.12)
             self.wakeWord.reset()
             self.wakeWord.setEnabled(self.isWakeEnabled)
+            self.media.callDidEnd()
 
             DispatchQueue.main.async {
                 self.delegate?.runtime(self, didUpdateSilenceCountdown: nil)
@@ -376,6 +381,39 @@ final class MuseRuntime {
         }
     }
 
+    private func wireMediaCallbacks() {
+        media.fetchFile = { [weak self] path, load in
+            guard let self = self else { throw MediaFailure(message: "cancelled") }
+            self.lock.lock()
+            let session = self.currentSession
+            self.lock.unlock()
+            guard let link = session, link.isReadyAndOpen else {
+                throw MediaFailure(message: "download_failed: the link is not ready")
+            }
+            return try VmAudioDownload.run(path: path, load: load) { requestPath, range in
+                let reply = try link.requestWithHeaders(
+                    method: "GET",
+                    path: requestPath,
+                    headers: [NoiseHeader(key: "Range", value: range)]
+                )
+                let headers = Dictionary(
+                    reply.headers.map { ($0.key.lowercased(), $0.value) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                return VmAudioDownload.Reply(status: reply.status, headers: headers, body: reply.body)
+            }
+        }
+        var lastLogged = MediaPlaybackState.idle
+        media.onChange = { [weak self] snapshot in
+            guard let self = self else { return }
+            if snapshot.state != lastLogged {
+                lastLogged = snapshot.state
+                self.log("media: \(snapshot.state.rawValue)\(snapshot.error.map { " (\($0))" } ?? "")")
+            }
+            self.delegate?.runtime(self, didUpdateMedia: snapshot)
+        }
+    }
+
     private func installSystemObservers() {
         guard !observersInstalled else { return }
         observersInstalled = true
@@ -405,6 +443,9 @@ final class MuseRuntime {
               let typeRaw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else {
             return
+        }
+        if type == .began {
+            media.interruptionBegan()
         }
         if type == .ended {
             log("Audio interruption ended — restarting AudioEngine")
@@ -549,6 +590,17 @@ final class MuseRuntime {
                 - Supports hands-free realtime voice conversations and live captions.
                 - Supports `device.health` to inspect uptime, memory, avatar cache, and wake-word status.
                 - Supports `display.card` to pin or clear a short note on the ambient clock screen.
+                - Supports `media.play`, `media.pause`, `media.stop` and `media.status` to play one audio file saved on this VM through the iPad speaker.
+
+                ## Playing audio
+
+                - Save the file on this VM first, then pass its path relative to the VM's file root, such as `workspace/song.mp3`. URLs are not accepted. Formats: mp3, m4a, aac, wav, aif, aiff, up to 20 MB.
+                - `media.play` answers as soon as the request is accepted, before any sound. Call `media.status` a few seconds later to confirm `playing`, or to read `error` when the state is `failed`.
+                - Nothing plays during a voice call. A `media.play` sent during a call stays `waiting_call` and starts when the call ends, so end the call after accepting a request to play something.
+                - A call pauses the sound (`pause_reason` is `call`) and it resumes after the call, unless `media.pause` or `media.stop` came during the call.
+                - `media.play` with no parameters resumes a paused sound or replays an ended one. With only `volume` it changes the volume and nothing else.
+                - Volume starts at 100. The microphone hears the speaker, so lower it if "Hey Muse" is missed during playback.
+                - The user can also stop the sound with a button on the screen.
                 """,
                 commands: [
                     "device.health": [
@@ -564,6 +616,35 @@ final class MuseRuntime {
                                 "description": "Note text to pin on screen, or empty string to clear.",
                             ],
                         ],
+                        "optional": [String: Any](),
+                    ],
+                    "media.play": [
+                        "description": "Play an audio file saved on this VM on the iPad speaker. With no parameters, resume or replay; with only volume, just set the volume. Returns once accepted, not once audible: check media.status. During a voice call it waits (waiting_call) and starts after the call. Returns state, position_s, duration_s, volume, pause_reason, error.",
+                        "required": [String: Any](),
+                        "optional": [
+                            "path": [
+                                "type": "string",
+                                "description": "File path relative to the VM's file root, e.g. workspace/song.mp3. No URL, leading slash or .. segment. mp3, m4a, aac, wav, aif or aiff, up to 20 MB.",
+                            ],
+                            "volume": [
+                                "type": "integer",
+                                "description": "0 to 100, kept until the app restarts. Starts at 100.",
+                            ],
+                        ],
+                    ],
+                    "media.pause": [
+                        "description": "Pause the audio. Sent during a voice call, it also cancels the automatic start or resume after the call. Returns the same fields as media.status.",
+                        "required": [String: Any](),
+                        "optional": [String: Any](),
+                    ],
+                    "media.stop": [
+                        "description": "Stop the audio and discard it. Returns the same fields as media.status.",
+                        "required": [String: Any](),
+                        "optional": [String: Any](),
+                    ],
+                    "media.status": [
+                        "description": "Report playback: state (idle, loading, waiting_call, playing, paused, ended, failed), position_s, duration_s, volume, pause_reason (user, call, interruption or null) and error.",
+                        "required": [String: Any](),
                         "optional": [String: Any](),
                     ],
                 ]
@@ -739,6 +820,9 @@ final class MuseRuntime {
             }
             log(trimmed.isEmpty ? "display.card cleared" : "display.card updated (\(trimmed.count) chars)")
             return ["ok": true, "payload": ["text": trimmed]]
+
+        case "media.play", "media.pause", "media.stop", "media.status":
+            return DispatchQueue.main.sync { media.perform(name, params: params) }
 
         default:
             return ["ok": false, "error": "unsupported command"]
