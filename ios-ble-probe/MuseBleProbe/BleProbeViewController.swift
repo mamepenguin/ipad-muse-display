@@ -52,6 +52,7 @@ final class BleProbeViewController: UIViewController {
     private let callMuteButton = PressScaleButton(type: .system)
     private let endCallButton = PressScaleButton(type: .system)
     private let pairPillButton = PressScaleButton(type: .system)
+    private let mediaStopButton = PressScaleButton(type: .system)
 
     private var clockCenterOffsetX: NSLayoutConstraint?
     private var clockCenterOffsetY: NSLayoutConstraint?
@@ -74,6 +75,7 @@ final class BleProbeViewController: UIViewController {
     private var latestChatImage: UIImage?
     private var latestChatImageAt: Date?
     private var agentActivityText: String?
+    private var mediaStoppable = false
 
     private let clockFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -267,6 +269,7 @@ final class BleProbeViewController: UIViewController {
 
         setupCallPill()
         setupPairPill()
+        setupMediaStopButton()
         setupLightbox()
 
         NSLayoutConstraint.activate([
@@ -295,6 +298,10 @@ final class BleProbeViewController: UIViewController {
             pairPillButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             pairPillButton.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -20),
             pairPillButton.heightAnchor.constraint(equalToConstant: 44),
+
+            mediaStopButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            mediaStopButton.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -20),
+            mediaStopButton.heightAnchor.constraint(equalToConstant: 48),
         ])
     }
 
@@ -510,6 +517,28 @@ final class BleProbeViewController: UIViewController {
         view.addSubview(pairPillButton)
     }
 
+    private func setupMediaStopButton() {
+        mediaStopButton.translatesAutoresizingMaskIntoConstraints = false
+        mediaStopButton.setImage(MuseIcons.image(.stop, size: 16), for: .normal)
+        mediaStopButton.setTitle("  停止", for: .normal)
+        mediaStopButton.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        mediaStopButton.layer.cornerRadius = 24
+        mediaStopButton.layer.borderWidth = 1
+        mediaStopButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 26, bottom: 0, right: 26)
+        mediaStopButton.isHidden = true
+        mediaStopButton.addTarget(self, action: #selector(tapStopMedia), for: .touchUpInside)
+        view.addSubview(mediaStopButton)
+    }
+
+    private func updateMediaStopButton() {
+        guard !isInCall else {
+            mediaStopButton.isHidden = true
+            return
+        }
+        mediaStopButton.isHidden = !mediaStoppable
+        footerBar.isHidden = mediaStoppable || !pairPillButton.isHidden
+    }
+
     private func setupLightbox() {
         lightboxOverlay.translatesAutoresizingMaskIntoConstraints = false
         lightboxOverlay.backgroundColor = UIColor(white: 0.0, alpha: 0.92)
@@ -596,6 +625,11 @@ final class BleProbeViewController: UIViewController {
             self.settingsButton.backgroundColor = p.controlFill
             self.settingsButton.layer.borderColor = p.controlBorder.cgColor
             self.settingsButton.tintColor = p.controlIcon
+
+            self.mediaStopButton.backgroundColor = p.controlFill
+            self.mediaStopButton.layer.borderColor = p.controlBorder.cgColor
+            self.mediaStopButton.tintColor = p.controlIcon
+            self.mediaStopButton.setTitleColor(p.controlIcon, for: .normal)
         }
 
         if animated {
@@ -799,6 +833,7 @@ final class BleProbeViewController: UIViewController {
                 self.ambientStack.alpha = 1.0
             }
         }
+        updateMediaStopButton()
     }
 
     private func applyState(_ state: MuseRuntimeState) {
@@ -965,6 +1000,10 @@ final class BleProbeViewController: UIViewController {
         runtime.bargeIn()
     }
 
+    @objc private func tapStopMedia() {
+        runtime.media.stop()
+    }
+
     @objc private func tapMute() {
         let next = !runtime.audio.isMuted
         runtime.audio.setMuted(next)
@@ -1033,6 +1072,11 @@ extension BleProbeViewController: MuseRuntimeDelegate {
 
     func runtime(_ runtime: MuseRuntime, didUpdateDisplayCard text: String) {
         updateDisplayCard(text)
+    }
+
+    func runtime(_ runtime: MuseRuntime, didUpdateMedia snapshot: MediaSnapshot) {
+        mediaStoppable = snapshot.isStoppable
+        updateMediaStopButton()
     }
 
     func runtime(_ runtime: MuseRuntime, didUpdateAvatar assets: AvatarAssets) {
@@ -1117,6 +1161,7 @@ extension BleProbeViewController: SettingsViewControllerDelegate {
 
     func settingsDidTapClearPairing(_ vc: SettingsViewController) {
         runtime.stop()
+        runtime.media.stop()
         runtime.clearCachedAvatar()
         store.clearPairing()
         appendLog("Cleared pairing.json")

@@ -11,7 +11,8 @@ iPad mini 2（`iPad4,4` / Apple A7 / RAM 1GB / iOS `12.5.7`）で Muse ガジェ
 - **メインチャット購読 & 画像表示**: `POST /chat/subscribe`（NDJSON）で自発的なメッセージと活動状態（`思考中...` / `調査中...` など）を待機画面へ反映。`delta.presentation` の画像は `GET /api/gadget/media` → `thumbnail_url` の JPEG を取得してカード表示し、タップで全画面プレビュー。
 - **StandBy / アンビエント型 UI**: 横画面 2 カラム（左: 円形オーラアバター・公式 MP4/静止画同期、右: 細身時計・日付・カードまたは上端フェード付き字幕）、通話中フローティング操作ピル、アンバー／赤系夜間モード、Core Graphics ベクターアイコン、焼き付き軽減シフト。
 - **設定・診断シート**: 2 カラム構成（音声/WW・感度・2×2 診断タイル・SDK トークン・メンテナンス・ログコピー）。
-- **デバイスコマンド**: `device.health` / `display.card`。
+- **デバイスコマンド**: `device.health` / `display.card` / `media.play` / `media.pause` / `media.stop` / `media.status`。
+- **音声ファイル再生**: Muse VM 上のファイル（例 `workspace/song.mp3`）を Noise リンク経由の `GET /fs/raw/<path>`（Range 分割）で取得し `AVAudioPlayer` で再生。通話中は鳴らさず、通話後に開始・再開する。音量は 0〜100 で、初期値は 100（変更はアプリの再起動まで有効）。
 
 ※ ライブ映像通話（`video_call.py` 相当の ICE-lite + SRTP + Opus + H.264 受信）は未実装です。
 
@@ -30,6 +31,7 @@ iPad mini 2（`iPad4,4` / Apple A7 / RAM 1GB / iOS `12.5.7`）で Muse ガジェ
 | `X25519.[ch]` / `AesGcm.[ch]` | RFC 7748 X25519・CommonCrypto ベース AES-256-GCM |
 | `VoiceCall.swift` | `/voice/realtime` NDJSON・`ReplyGate`・無音タイマー・ペーシング |
 | `AudioIO.swift` | PCM16LE 録音/再生、`AVAudioEngine` 自動復旧・競合防止 |
+| `MediaPlayback.swift` | VM 上の音声ファイルの path 検査・取得・再生状態（`media.*`） |
 | `AvatarSync.swift` / `AvatarView.swift` | 公式アバター同期・映像トラックのみ `AVPlayerLooper`・オーラ表現 |
 | `WakeWordBridge.[ch]` / `WakeWordRunner.swift` | `libmuse_wakeword.a` ブリッジ（`aligned_alloc` 互換シム含む） |
 
@@ -74,6 +76,14 @@ uvx pymobiledevice3 apps install --udid <DEVICE_UDID> /tmp/MuseBleProbe.ipa
 ### 3. `libmuse_wakeword.a` の再ビルド（任意）
 
 `Vendor/libmuse_wakeword.a` は同梱済みです。再ビルドする場合は `scripts/build_wakeword_ios.py` を参照してください（`meta/muse-gadget-sdk` のソースが必要です）。
+
+## テスト
+
+`MediaPlayback.swift` の path 検査・分割取得・通話との競合は、Mac 上で無音の音声ファイルを使って確認できます（`ffmpeg` が必要です）。
+
+```bash
+scripts/test_media_playback.sh
+```
 
 ## iOS 12 互換・実機メモ
 

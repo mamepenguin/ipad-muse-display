@@ -472,6 +472,7 @@ final class LinkSession {
 
     private final class BufferedCall {
         var status: Int32 = 0
+        var headers: [NoiseHeader] = []
         var body = Data()
         var error: Error?
         let sem = DispatchSemaphore(value: 0)
@@ -719,8 +720,9 @@ final class LinkSession {
 
             if let call = call {
                 switch value {
-                case let .response(status, _, body, endBody):
+                case let .response(status, headers, body, endBody):
                     call.status = status
+                    call.headers = headers
                     if !body.isEmpty { call.body.append(body) }
                     if endBody { completeBufferedCall(sid: sid, call: call) }
                 case let .bodyChunk(chunk, endBody):
@@ -864,6 +866,20 @@ final class LinkSession {
         service: NoiseServiceType = .daemon,
         timeout: TimeInterval = 30.0
     ) throws -> (status: Int32, body: Data) {
+        let reply = try requestWithHeaders(
+            method: method, path: path, body: body, headers: headers, service: service, timeout: timeout
+        )
+        return (reply.status, reply.body)
+    }
+
+    func requestWithHeaders(
+        method: String,
+        path: String,
+        body: Data = Data(),
+        headers: [NoiseHeader] = [],
+        service: NoiseServiceType = .daemon,
+        timeout: TimeInterval = 30.0
+    ) throws -> (status: Int32, headers: [NoiseHeader], body: Data) {
         let call = BufferedCall()
         var sid: Int64 = 0
         defer {
@@ -885,7 +901,7 @@ final class LinkSession {
             throw NoiseError.protocolFailure("Request timeout: \(path)")
         }
         if let err = call.error { throw err }
-        return (call.status, call.body)
+        return (call.status, call.headers, call.body)
     }
 
     func openStreamRequest(
